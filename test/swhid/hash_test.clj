@@ -142,6 +142,17 @@
       (finally
         (delete-recursively dir)))))
 
+(deftest undecodable-symlink-target-test
+  (let [dir (temp-dir)]
+    (try
+      (let [{:keys [exit]} (sh/sh "sh" "-c" "ln -s \"$(printf 't\\377')\" lnk" :dir (str dir))]
+        (when (zero? exit)
+          (is (thrown-with-msg? clojure.lang.ExceptionInfo #"Cannot decode the target"
+                                (h/path-swhid (io/file dir "lnk"))))
+          (is (thrown? clojure.lang.ExceptionInfo (h/tree-swhids dir)))))
+      (finally
+        (delete-recursively dir)))))
+
 (deftest entry-mode-test
   (is (= ["120000" "40000" "100755" "100644"]
          (map #(apply #'h/entry-mode %)

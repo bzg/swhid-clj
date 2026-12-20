@@ -64,8 +64,15 @@
                               {:path (str f) :expected len :read total})))))))
     (.digest md)))
 
-(defn- symlink-blob-digest ^bytes [^File f]
-  (object-digest "blob" (.getBytes (str (Files/readSymbolicLink (.toPath f))) "UTF-8")))
+(defn- symlink-blob-digest
+  "A target that is not valid UTF-8 decodes to U+FFFD: it cannot be
+  hashed as Git stores it."
+  ^bytes [^File f]
+  (let [target (str (Files/readSymbolicLink (.toPath f)))]
+    (when (str/includes? target "\uFFFD")
+      (throw (ex-info "Cannot decode the target of a symbolic link: it is not UTF-8"
+                      {:path (str f)})))
+    (object-digest "blob" (.getBytes target "UTF-8"))))
 
 ;; Entries are sorted as Git sorts trees: byte order of the UTF-8 name,
 ;; with "/" appended to directory names for comparison only.

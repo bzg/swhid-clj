@@ -296,6 +296,21 @@
       (finally
         (delete-recursively repo)))))
 
+(deftest undecodable-names-test
+  ;; Git's output is read as UTF-8: a name that is not comes back with
+  ;; U+FFFD and would be mis-hashed, so reading it throws.
+  (let [repo (make-repo)
+        sh! (fn [cmd] (zero? (:exit (sh/sh "sh" "-c" cmd :dir (str repo)))))]
+    (try
+      (when (sh! "git update-ref \"$(printf 'refs/heads/br\\351')\" HEAD")
+        (is (thrown-with-msg? clojure.lang.ExceptionInfo #"Cannot decode a name"
+                              (g/snapshot-swhid repo))))
+      (when (sh! "f=\"$(printf 'caf\\351.txt')\" && echo x > \"$f\" && git add -- \"$f\"")
+        (is (thrown-with-msg? clojure.lang.ExceptionInfo #"Cannot decode a name"
+                              (g/worktree-swhids repo))))
+      (finally
+        (delete-recursively repo)))))
+
 (deftest worktree-submodule-test
   (let [sub (make-repo)
         repo (make-repo)]

@@ -23,11 +23,18 @@
   [repo & args]
   (apply sh/sh "git" "-C" (str repo) args))
 
-(defn- git [repo & args]
+(defn- git
+  "The output of a git command in `repo`, which must succeed. Bytes that
+  are not UTF-8 (in a file or a ref name) come back as U+FFFD: such a
+  name cannot be hashed as Git stores it, so this throws as well."
+  [repo & args]
   (let [{:keys [exit out err]} (apply git-result repo args)]
     (when-not (zero? exit)
       (throw (ex-info "git command failed"
                       {:repo (str repo) :args (vec args) :err err})))
+    (when (str/includes? out "\uFFFD")
+      (throw (ex-info "Cannot decode a name in git's output: it is not UTF-8"
+                      {:repo (str repo) :args (vec args)})))
     out))
 
 (defn- check-object-format!
@@ -164,7 +171,9 @@
 (defn blob-swhid
   "SWHID map of the file at `path` (relative) in the repository at
   `repo-path`, hashed as `git add` would store it: its clean filters and
-  text conversion apply, so this is what the archive would hold."
+  text conversion apply, so this is what the archive would hold. For a
+  regular file only: a symbolic link is followed, where Git stores the
+  link itself (see swhid.hash/path-swhid)."
   [repo-path path]
   (check-object-format! repo-path)
   (core/make :content
@@ -261,7 +270,9 @@
 
 (defn worktree-swhids
   "Map of relative path -> SWHID map for the tracked working tree of the
-  Git repository at `repo-path`, the root under \".\": every file in the
+  Git repository at `repo-path` (its top level, not a subdirectory: Git
+  would not tell the changes of the working tree), the root under
+  \".\": every file in the
   index, no untracked or ignored file, and no \".git\". Files modified in
   the working tree are hashed as `git add` would store them (clean
   filters, autocrlf, core.fileMode, core.symlinks), deleted ones are

@@ -13,7 +13,7 @@ It runs on the JVM (Clojure >= 1.11) and on [[https://babashka.org][Babashka]].
 * Install
 
 #+begin_src clojure
-{:deps {io.github.bzg/swhid {:mvn/version "0.2.1"}}}
+{:deps {io.github.bzg/swhid {:mvn/version "0.2.2"}}}
 #+end_src
 
 * SWHIDs as data
@@ -78,7 +78,8 @@ letters, digits and =_.-~/=).
 ** Hash local files and directories
 
 Hashes are Git-compatible: a =cnt= SWHID is the Git blob hash, a =dir=
-SWHID the Git tree hash.
+SWHID the Git tree hash. One difference: an empty directory counts as
+an empty tree, as =swh identify= counts it, where Git leaves it out.
 
 #+begin_src clojure
 (require '[swhid.hash :as h])
@@ -148,8 +149,9 @@ hashed as =git add= would store them (clean filters, =core.autocrlf=,
   and macOS, hashes may differ from Git's for the affected files.
 - On the JVM, file names are decoded with the locale's encoding: run
   with a UTF-8 locale (e.g. =LC_ALL=C.UTF-8=), otherwise hashing a tree
-  with non-ASCII names throws. A name that is not valid UTF-8 also
-  throws, rather than being mis-hashed.
+  with non-ASCII names throws. A name that is not valid UTF-8 (a file's,
+  a Git ref's, a symbolic link's target) also throws, rather than being
+  mis-hashed.
 - =path-swhid= and =tree-swhids= hash what is on disk.
 - SWHIDs are SHA-1 based: =swhid.git= refuses SHA-256 repositories.
 
